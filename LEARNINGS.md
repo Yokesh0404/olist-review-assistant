@@ -18,6 +18,13 @@
 - HNSW is approximate: very fast, may rarely miss a neighbour.
 - Notebook trap: restart the kernel after editing a .py file (Python caches imports).
 
+## Step 6: filtered retrieval
+- SQL filters first (state, category, rating, late), then rank by meaning. All results obey the filters.
+- Values passed as parameters (%(state)s), never pasted into SQL, to prevent SQL injection.
+- hnsw.iterative_scan keeps searching when strict filters remove most nearest neighbours.
+- Problem found: 4 of 5 results were the same text "Muita demora na entrega". Fix: fetch k*4, drop duplicate texts, keep 5 different ones.
+- Small groups give lower similarity (SP + drinks: 0.75 to 0.77 vs 0.80+), a sign of thin evidence.
+
 ## Test questions (for Step 10)
 1. Why do customers in RJ give 1-star reviews for bed_bath_table?
 2. What do customers complain about when a delivery is late?
