@@ -11,7 +11,21 @@
 - The late flag missed real delivery complaints, so SQL filters alone are not enough.
 - Keyword search misses wordings ("atraso" only 379 times; "recomendo" also matches "não recomendo"), so we need embeddings.
 
+## Step 4 and 5: embeddings and search
+- Embedded 42,028 reviews with multilingual-e5-small in 24.9 minutes (CPU). Saved to data/embeddings.parquet.
+- "the product arrived broken" (English) found Portuguese "produto chegou quebrado" reviews. 3 of 5 exact, 2 near misses.
+- Search: 858 ms with Seq Scan (no index, cold) went down to 0.83 ms with HNSW index.
+- HNSW is approximate: very fast, may rarely miss a neighbour.
+- Notebook trap: restart the kernel after editing a .py file (Python caches imports).
+
 ## Test questions (for Step 10)
 1. Why do customers in RJ give 1-star reviews for bed_bath_table?
 2. What do customers complain about when a delivery is late?
 3. What do 5-star reviewers in SP praise most?
+4. What delivery problems do customers in MG report for late health_beauty orders?
+5. What complaints do customers in RJ have about late bed_bath_table orders?
+6. What problems do customers in SP report for drinks orders with a low review score?
+7. What do customers say about damaged products and poor packaging?
+8. What are the most common reasons customers are unhappy with their purchases?
+9. What was Olist's total revenue in 2018?
+10. What is the capital city of Brazil?
