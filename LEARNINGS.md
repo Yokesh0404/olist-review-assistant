@@ -36,6 +36,16 @@
 - Checked a citation by hand: 83cfa25a "ninguém entrou em contato" = nobody contacted me. The claim is supported.
 - Off-topic questions (revenue, capital of Brazil) gave NOT_ENOUGH_INFO, but retrieval still returned junk reviews like "*****". Step 8: similarity threshold before calling the LLM, and drop texts with no letters.
 
+## Step 8: guardrails
+- Measured before choosing a threshold: on-topic 0.806-0.884, off-topic 0.790-0.862. No gap, so a similarity threshold alone can't work (e5 squeezes scores into a narrow band).
+- Off-topic questions matched junk reviews ('-. -', '*****', 'mmmmm'). These "hub" vectors match everything.
+- Junk rule v1 (repeated letter) wrongly caught real reviews ('ameiiii', 'kkkkkk'). v2: no 3 letters in a row, OR one stretched word with no space. 96 of 42,028 flagged (is_junk), not deleted.
+- UPDATE on all rows was slow because every changed row is re-added to the HNSW index. Only update the rows that need it, then VACUUM ANALYZE.
+- inspect.getsource reads the file on disk, not the code in memory. Restart the kernel after editing .py files.
+- 4 layers, cheapest first: A input rules (free), C topic check (gpt-oss-20b), B junk filter (SQL), D citation check (free). Topic check fails closed.
+- Every answer has a status: ok, bad_input, off_topic, no_info, blocked.
+- pytest tests the free layers: no API, no DB, 8 passed in 0.41s.
+
 ## Test questions (for Step 10)
 1. Why do customers in RJ give 1-star reviews for bed_bath_table?
 2. What do customers complain about when a delivery is late?
