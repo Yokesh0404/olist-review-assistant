@@ -1,7 +1,7 @@
 import os
 from dotenv import load_dotenv
 
-load_dotenv()  # reads the .env file into environment variables
+load_dotenv(override=True)  # reads the .env file into environment variables
 
 class Settings:
     EMBED_MODEL = "intfloat/multilingual-e5-small"

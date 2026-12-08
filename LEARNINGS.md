@@ -55,6 +55,14 @@
 - Secrets: never paste .env or screenshots of it. Keys shown in chat must be replaced. All keys get rotated again before deploy.
 - .env lines got merged twice. One setting per line; check with len()/prefix, never by printing the value.
 
+## Step 10: evaluation
+- 20 test questions in eval/questions.json (14 answer, 6 refuse). src/evaluate.py scores routing, citations, faithfulness (LLM-as-judge, gpt-oss-20b), latency.
+- Run 2 results: routing 20/20, answered 13/14, valid citations 13/13, faithful 11/13, median latency 2.4s.
+- Judge bug found by hand: the answerer saw product category but the judge didn't, so "garden tool" looked invented. Fixed by giving judge format_reviews().
+- Notebook 401 while terminal worked: VS Code loaded the old .env into the kernel; load_dotenv() doesn't overwrite. Fixed with load_dotenv(override=True).
+- LLM output varies run to run: #3 and #9 flipped between runs. 13 answers is too small to trust +-1. Use more questions / average runs.
+- Known issues: #2 (late delivery) judged unfaithful in both runs; #7 (damaged + packaging) returns no_info. Retrieval sometimes returns "not delivered" reviews for "broken" questions.
+
 ## Test questions (for Step 10)
 1. Why do customers in RJ give 1-star reviews for bed_bath_table?
 2. What do customers complain about when a delivery is late?
