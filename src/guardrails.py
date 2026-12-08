@@ -1,4 +1,6 @@
-"""Step 8: cheap checks that run before and after the LLM."""
+"""Step 8 + 9: cheap checks that run before and after the LLM, traced in Langfuse."""
+import re
+from langfuse import get_client
 from src.config import settings
 
 MIN_LEN, MAX_LEN = 5, 300
@@ -24,24 +26,34 @@ def check_input(question):
 
 def is_on_topic(question, client):
     """Layer C: ask a small LLM whether the question is about customer reviews."""
-    resp = client.chat.completions.create(
-        model=settings.GUARD_MODEL,
-        messages=[
-            {"role": "system", "content": TOPIC_PROMPT},
-            {"role": "user", "content": question},
-        ],
-        temperature=0,
-        reasoning_effort="low",
-        max_completion_tokens=256,
-    )
-    label = (resp.choices[0].message.content or "").strip().upper()
+    messages = [
+        {"role": "system", "content": TOPIC_PROMPT},
+        {"role": "user", "content": question},
+    ]
+    with get_client().start_as_current_observation(
+        as_type="generation", name="topic-check", model=settings.GUARD_MODEL
+    ) as gen:
+        gen.update(input=messages)
+        resp = client.chat.completions.create(
+            model=settings.GUARD_MODEL,
+            messages=messages,
+            temperature=0,
+            reasoning_effort="low",
+            max_completion_tokens=256,
+        )
+        label = (resp.choices[0].message.content or "").strip().upper()
+        gen.update(
+            output=label,
+            usage_details={
+                "input_tokens": resp.usage.prompt_tokens,
+                "output_tokens": resp.usage.completion_tokens,
+            },
+        )
     return label.startswith("ON_TOPIC")
 
-    
 
 def check_citations(text, reviews):
     """Layer D: which review IDs did the answer cite, and were any not retrieved?"""
-    import re
     cited = list(dict.fromkeys(re.findall(r"[0-9a-f]{32}", text)))
     retrieved = {r["review_id"] for r in reviews}
     invalid = [c for c in cited if c not in retrieved]

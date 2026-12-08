@@ -1,7 +1,8 @@
-"""Step 6 + 8: filter with SQL, skip junk, then rank by meaning."""
+"""Step 6, 8, 9: filter with SQL, skip junk, rank by meaning, traced in Langfuse."""
 import psycopg2
 from pgvector.psycopg2 import register_vector
 from sentence_transformers import SentenceTransformer
+from langfuse import observe
 from src.config import settings
 
 _model = None
@@ -28,6 +29,7 @@ def get_conn():
     return _conn
 
 
+@observe(name="retrieve")
 def retrieve(question, state=None, category=None, ratings=None, late_only=False, k=5):
     q = get_model().encode("query: " + question, normalize_embeddings=True)
 

@@ -1,5 +1,6 @@
-"""Step 7 + 8: grounded answers, wrapped in guardrails."""
+"""Step 7-9: grounded answers, wrapped in guardrails, traced in Langfuse."""
 from groq import Groq
+from langfuse import observe, get_client
 from src.config import settings
 from src.retrieve import retrieve
 from src.guardrails import check_input, is_on_topic, check_citations
@@ -22,11 +23,15 @@ BLOCKED_MSG = "I couldn't produce a properly sourced answer. Please rephrase the
 _client = None
 
 
-def get_client():
+def get_client_groq():
     global _client
     if _client is None:
         _client = Groq(api_key=settings.GROQ_API_KEY)
     return _client
+
+
+get_client_llm = get_client_groq  # alias
+get_client_ = get_client_groq
 
 
 def format_reviews(reviews):
@@ -40,22 +45,33 @@ def format_reviews(reviews):
 
 
 def generate(question, reviews):
-    user_msg = f"Reviews:\n{format_reviews(reviews)}\n\nQuestion: {question}"
-    resp = get_client().chat.completions.create(
-        model=settings.GROQ_MODEL,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": user_msg},
-        ],
-        temperature=0.2,
-        reasoning_effort="low",
-        max_completion_tokens=1024,
-    )
-    text = (resp.choices[0].message.content or "").strip()
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": f"Reviews:\n{format_reviews(reviews)}\n\nQuestion: {question}"},
+    ]
+    with get_client().start_as_current_observation(
+        as_type="generation", name="answer-llm", model=settings.GROQ_MODEL
+    ) as gen:
+        gen.update(input=messages)
+        resp = get_client_groq().chat.completions.create(
+            model=settings.GROQ_MODEL,
+            messages=messages,
+            temperature=0.2,
+            reasoning_effort="low",
+            max_completion_tokens=1024,
+        )
+        text = (resp.choices[0].message.content or "").strip()
+        gen.update(
+            output=text,
+            usage_details={
+                "input_tokens": resp.usage.prompt_tokens,
+                "output_tokens": resp.usage.completion_tokens,
+            },
+        )
     return text.replace("【", "[").replace("】", "]")
 
 
-def answer(question, **filters):
+def _answer(question, **filters):
     out = {"status": "", "answer": "", "reviews": [], "cited": [], "invalid": []}
 
     # Layer A: input rules (free)
@@ -64,7 +80,7 @@ def answer(question, **filters):
         return {**out, "status": "bad_input", "answer": msg}
 
     # Layer C: topic check (small LLM)
-    if not is_on_topic(question, get_client()):
+    if not is_on_topic(question, get_client_groq()):
         return {**out, "status": "off_topic", "answer": OFF_TOPIC_MSG}
 
     # Retrieval (Layer B: junk is skipped inside retrieve)
@@ -87,6 +103,15 @@ def answer(question, **filters):
             "reviews": reviews, "cited": cited, "invalid": invalid}
 
 
+@observe(name="answer")
+def answer(question, **filters):
+    result = _answer(question, **filters)
+    get_client().update_current_span(
+        metadata={"status": result["status"], "n_cited": len(result["cited"])}
+    )
+    return result
+
+
 if __name__ == "__main__":
     for q, f in [
         ("Why do customers in RJ give 1-star reviews for bed_bath_table?",
@@ -96,3 +121,4 @@ if __name__ == "__main__":
     ]:
         res = answer(q, **f)
         print(f"[{res['status']}] {q}\n{res['answer']}\n")
+    get_client().flush()

@@ -46,6 +46,15 @@
 - Every answer has a status: ok, bad_input, off_topic, no_info, blocked.
 - pytest tests the free layers: no API, no DB, 8 passed in 0.41s.
 
+## Step 9: tracing with Langfuse
+- Langfuse SDK 5.2.0. @observe on answer() and retrieve(); LLM calls recorded as "generation" (model, tokens, time).
+- Each question = one trace: answer -> topic-check, retrieve, answer-llm. Status stored in metadata.
+- Off-topic trace has only topic-check (0.42s): the guardrail skipped DB + big LLM. bad_input: 0.00s.
+- Crashed runs (401) show as "error" in Langfuse automatically.
+- RJ question took 32.98s: retrieve 27.98s (85%) = embedding model cold start; answer-llm only 1.58s. Fix in Step 11: load model once.
+- Secrets: never paste .env or screenshots of it. Keys shown in chat must be replaced. All keys get rotated again before deploy.
+- .env lines got merged twice. One setting per line; check with len()/prefix, never by printing the value.
+
 ## Test questions (for Step 10)
 1. Why do customers in RJ give 1-star reviews for bed_bath_table?
 2. What do customers complain about when a delivery is late?
