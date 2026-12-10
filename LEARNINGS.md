@@ -63,6 +63,14 @@
 - LLM output varies run to run: #3 and #9 flipped between runs. 13 answers is too small to trust +-1. Use more questions / average runs.
 - Known issues: #2 (late delivery) judged unfaithful in both runs; #7 (damaged + packaging) returns no_info. Retrieval sometimes returns "not delivered" reviews for "broken" questions.
 
+## Step 11: Streamlit app
+- app.py: sidebar filters (state, category, stars, late), example buttons, answer with [1][2][3] citations, Sources expanders.
+- Streamlit re-runs the whole script on every click, so slow things are cached:
+  @st.cache_resource loads the embedding model + DB connection once per server; @st.cache_data caches the filter lists.
+- First question after 2 days: 22.2s (cold DB index + new Groq connection). Second question: 6.6s.
+- Long review IDs replaced with [1], [2] in the answer; sources show stars, state, category, so users can see where "chair"/"toy" came from.
+- Each status has its own look: ok = answer + sources, off_topic = yellow warning, no_info/bad_input = blue info, blocked = red error.
+
 ## Test questions (for Step 10)
 1. Why do customers in RJ give 1-star reviews for bed_bath_table?
 2. What do customers complain about when a delivery is late?
